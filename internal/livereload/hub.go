@@ -1,9 +1,9 @@
 package livereload
 
 import (
+	"crypto/rand"
 	"strconv"
 	"sync"
-	"time"
 )
 
 // Hub fans out broadcast messages to all connected SSE clients.
@@ -22,7 +22,7 @@ type Hub struct {
 func NewHub() *Hub {
 	return &Hub{
 		clients: make(map[chan string]struct{}),
-		runID:   strconv.FormatInt(time.Now().UnixNano(), 36),
+		runID:   rand.Text(),
 	}
 }
 

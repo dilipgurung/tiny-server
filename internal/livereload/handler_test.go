@@ -102,7 +102,10 @@ func readVersion(t *testing.T, url string) string {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		t.Fatalf("NewRequest: %v", err)
+	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatalf("Do: %v", err)
@@ -137,6 +140,9 @@ func TestSSEHandlerVersionTracksBroadcasts(t *testing.T) {
 	defer ts.Close()
 
 	v1 := readVersion(t, ts.URL)
+	if v1 == "" {
+		t.Fatal("empty version")
+	}
 	if v := readVersion(t, ts.URL); v != v1 {
 		t.Errorf("version changed without a broadcast: %q -> %q", v1, v)
 	}
@@ -147,7 +153,6 @@ func TestSSEHandlerVersionTracksBroadcasts(t *testing.T) {
 		t.Errorf("version unchanged after broadcast: %q", v2)
 	}
 
-	time.Sleep(time.Millisecond)
 	other := httptest.NewServer(SSEHandler(NewHub(), context.Background()))
 	defer other.Close()
 	if v := readVersion(t, other.URL); v == v1 {

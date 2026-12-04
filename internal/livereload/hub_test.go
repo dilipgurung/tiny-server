@@ -24,3 +24,27 @@ func TestHub(t *testing.T) {
 		t.Errorf("Expected 0 clients, got %d", len(hub.clients))
 	}
 }
+
+// TestHubVersion verifies the version contract clients rely on to detect a
+// reload they missed while disconnected.
+func TestHubVersion(t *testing.T) {
+	hub := NewHub()
+
+	v1 := hub.addClient(make(chan string, 1))
+	if v1 == "" {
+		t.Fatal("empty version")
+	}
+	if v := hub.addClient(make(chan string, 1)); v != v1 {
+		t.Errorf("version changed without a broadcast: %q -> %q", v1, v)
+	}
+
+	hub.Broadcast("reload")
+	v2 := hub.addClient(make(chan string, 1))
+	if v2 == v1 {
+		t.Errorf("version unchanged after broadcast: %q", v2)
+	}
+
+	if v := NewHub().addClient(make(chan string, 1)); v == v1 {
+		t.Errorf("a new hub reused version %q", v)
+	}
+}
