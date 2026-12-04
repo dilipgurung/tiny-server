@@ -1,6 +1,6 @@
 module github.com/dilipgurung/tiny-server
 
-go 1.24.2
+go 1.27
 
 require (
 	github.com/fsnotify/fsnotify v1.10.1
