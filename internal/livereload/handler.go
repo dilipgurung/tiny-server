@@ -23,15 +23,17 @@ func SSEHandler(hub *Hub, shutdownCtx context.Context) http.HandlerFunc {
 		w.Header().Set("Cache-Control", "no-cache")
 		w.Header().Set("Connection", "keep-alive")
 
-		// Send an initial comment to establish the connection
-		if _, err := fmt.Fprint(w, ": connected\n\n"); err != nil {
+		ch := make(chan string, 1)
+		version := hub.addClient(ch)
+		defer hub.removeClient(ch)
+
+		// Tell the client the current version. The injected script closes
+		// its connection while the tab is hidden and compares versions on
+		// reconnect to catch reloads it missed.
+		if _, err := fmt.Fprintf(w, "event: version\ndata: %s\n\n", version); err != nil {
 			return
 		}
 		flusher.Flush()
-
-		ch := make(chan string, 1)
-		hub.addClient(ch)
-		defer hub.removeClient(ch)
 
 		for {
 			select {

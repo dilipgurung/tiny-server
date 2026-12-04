@@ -48,7 +48,7 @@ tiny-server -p 8000 -d ./public
 
 ## Installation
 
-### With Go (version 1.24 or higher)
+### With Go (version 1.27 or higher)
 
 ```bash
 go install github.com/dilipgurung/tiny-server@latest
