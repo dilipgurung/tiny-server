@@ -9,22 +9,54 @@ import (
 
 // liveReloadScript is the snippet injected into HTML responses to open the
 // Server-Sent Events connection and reload the page on change.
+//
+// Over HTTP/1.1 browsers allow only 6 connections per host, and each open
+// EventSource holds one. So the script keeps its connection only while the
+// tab is visible. With 6+ tabs open, a page load would otherwise stall until
+// a tab closed or the browser froze one. On reconnect the server sends its
+// current version; if it changed while the tab was hidden, the page reloads.
 var liveReloadScript = []byte(`
 				<script>
 					// Live reload via Server-Sent Events
 					(function () {
-						const evtSource = new EventSource("/.live-reload");
+						let source = null;
+						let version = null;
 
-						evtSource.onopen = () => console.log('Live reload connected');
-						evtSource.onmessage = (event) => {
-							if (event.data === 'reload') {
-								console.log('Reloading page...');
-								window.location.reload();
+						function connect() {
+							if (source || document.hidden) return;
+							source = new EventSource("/.live-reload");
+							source.addEventListener('version', (event) => {
+								if (version !== null && event.data !== version) {
+									console.log('Changed while away, reloading page...');
+									window.location.reload();
+									return;
+								}
+								version = event.data;
+							});
+							source.onmessage = (event) => {
+								if (event.data === 'reload') {
+									console.log('Reloading page...');
+									window.location.reload();
+								}
+							};
+							source.onerror = (err) => {
+								console.error('Live reload error - reconnecting...', err);
+							};
+						}
+
+						function disconnect() {
+							if (source) {
+								source.close();
+								source = null;
 							}
-						};
-						evtSource.onerror = (err) => {
-							console.error('Live reload error - reconnecting...', err);
-						};
+						}
+
+						document.addEventListener('visibilitychange', () => {
+							if (document.hidden) disconnect(); else connect();
+						});
+						window.addEventListener('pagehide', disconnect);
+						window.addEventListener('pageshow', connect);
+						connect();
 					})();
 				</script>
 			`)
